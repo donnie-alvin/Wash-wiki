@@ -6,6 +6,8 @@
 - Final base/main SHA at verification start: `c78b843a3fb8a37143dc3ef36bf78683b3b6e32e`
 - Target repository: `https://github.com/donnie-alvin/Wash-wiki`
 - Feature branch: `feat/washwiki-language-id`
+- Baseline repair commit: `6fedbce`
+- Feature implementation commit before final evidence: `7f584a0`
 
 ## Baseline reproduction
 
