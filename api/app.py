@@ -10,6 +10,7 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from logic.analytics import get_summary, log_event
+from logic.language_identifier import get_language_suggestion
 from api.runtime import ensure_session_started, flow_manager
 
 
@@ -76,6 +77,13 @@ def message():
         "is_ai": fm_response.get("is_ai", False),
         "topic_menu": fm_response.get("topic_menu"),
     }
+    if fm_response.get("_langid_eligible") is True:
+        suggestion = get_language_suggestion(user_message, fm_response.get("language"))
+        if (
+            suggestion is not None
+            and suggestion.get("language") != fm_response.get("language")
+        ):
+            response_dict["language_suggestion"] = suggestion
     return jsonify(response_dict)
 
 

@@ -93,6 +93,32 @@
       background: #c8e6c9;
     }
 
+    .language-card {
+      max-width: 92%;
+      align-self: flex-start;
+      background: #fffde7;
+      border: 1px solid #e6d86f;
+      border-radius: 12px;
+      padding: 10px 12px;
+      line-height: 1.4;
+    }
+
+    .language-card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .language-card-actions button {
+      border: 1px solid #2e7d32;
+      border-radius: 999px;
+      background: white;
+      color: #2e7d32;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+
     .chat-area {
       flex: 1;
       overflow-y: auto;
@@ -236,6 +262,9 @@
 
   <script>
     let currentLanguage = "shona";
+    let activeRequestId = 0;
+    let activeTypingIndicator = null;
+    const cardSuppressionKey = "washwiki_langid_card_suppressed";
 
     document.addEventListener("DOMContentLoaded", () => {
       if (!sessionStorage.getItem("session_id")) {
@@ -245,6 +274,7 @@
       appendMessage("Mhoro! Welcome to Wash Wiki. Ndibvunzei nezvemvura, kugeza maoko, zvimbuzi, kana kudzivirira zvirwere.", "bot");
 
       document.getElementById("lang-toggle").addEventListener("click", () => {
+        suppressLanguageCard();
         if (currentLanguage === "shona") {
           sendMessage("speak English");
         } else {
@@ -301,6 +331,18 @@
         return;
       }
 
+      removeLanguageCard();
+      activeRequestId += 1;
+      const requestId = activeRequestId;
+      const lowered = text.toLowerCase();
+      if (
+        lowered.includes("english") ||
+        lowered.includes("shona") ||
+        lowered.includes("taura")
+      ) {
+        suppressLanguageCard();
+      }
+
       const sessionId = sessionStorage.getItem("session_id");
       const input = document.getElementById("message-input");
 
@@ -320,13 +362,75 @@
       })
         .then((response) => response.json())
         .then((data) => {
+          if (requestId !== activeRequestId) {
+            typingIndicator.remove();
+            return;
+          }
           typingIndicator.remove();
           renderResponse(data);
         })
         .catch(() => {
+          if (requestId !== activeRequestId) {
+            typingIndicator.remove();
+            return;
+          }
           typingIndicator.remove();
           appendMessage("Unable to reach the server. Please try again.", "bot");
         });
+    }
+
+    function suppressLanguageCard() {
+      sessionStorage.setItem(cardSuppressionKey, "1");
+      removeLanguageCard();
+    }
+
+    function removeLanguageCard() {
+      document.querySelectorAll("[data-language-card]").forEach((card) => card.remove());
+    }
+
+    function appendLanguageCard(suggestion) {
+      if (sessionStorage.getItem(cardSuppressionKey) === "1") {
+        return;
+      }
+      if (!suggestion || (suggestion.language !== "en" && suggestion.language !== "shona")) {
+        return;
+      }
+      removeLanguageCard();
+
+      const card = document.createElement("div");
+      card.className = "language-card";
+      card.dataset.languageCard = "true";
+      card.setAttribute("role", "group");
+      card.setAttribute("aria-label", "Language suggestion");
+
+      const prompt = document.createElement("div");
+      prompt.textContent = suggestion.language === "en"
+        ? "Would you like to switch to English?"
+        : "Ungada kuchinja kuShona?";
+      card.appendChild(prompt);
+
+      const actions = document.createElement("div");
+      actions.className = "language-card-actions";
+
+      const accept = document.createElement("button");
+      accept.type = "button";
+      accept.textContent = suggestion.language === "en" ? "Use English" : "Shandisa Shona";
+      accept.addEventListener("click", () => {
+        suppressLanguageCard();
+        sendMessage(suggestion.language === "en" ? "speak English" : "taura chiShona");
+      });
+
+      const dismiss = document.createElement("button");
+      dismiss.type = "button";
+      dismiss.textContent = "Not now";
+      dismiss.addEventListener("click", suppressLanguageCard);
+
+      actions.appendChild(accept);
+      actions.appendChild(dismiss);
+      card.appendChild(actions);
+      document.getElementById("chat-area").appendChild(card);
+      sessionStorage.setItem(cardSuppressionKey, "1");
+      scrollToBottom();
     }
 
     function appendQuickReplies(items) {
@@ -383,6 +487,7 @@
       }
 
       currentLanguage = data.language;
+      appendLanguageCard(data.language_suggestion);
       scrollToBottom();
     }
 

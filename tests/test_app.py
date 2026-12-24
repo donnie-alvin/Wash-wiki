@@ -65,6 +65,81 @@ class AppTests(unittest.TestCase):
         self.assertEqual(response.mimetype, "image/svg+xml")
         self.assertIn(b"<svg", response.data)
 
+    @patch("api.app.get_language_suggestion", return_value={"language": "en"})
+    def test_eligible_prediction_adds_optional_suggestion_only(self, mock_suggestion):
+        response = self.client.post(
+            "/message",
+            json={
+                "session_id": "session-langid-different",
+                "user_message": "What is sanitation?",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["language"], "shona")
+        self.assertEqual(response.get_json()["language_suggestion"], {"language": "en"})
+
+    @patch("api.app.get_language_suggestion", return_value={"language": "shona"})
+    def test_eligible_prediction_same_language_is_silent(self, mock_suggestion):
+        response = self.client.post(
+            "/message",
+            json={
+                "session_id": "session-langid-same",
+                "user_message": "What is sanitation?",
+            },
+        )
+
+        self.assertNotIn("language_suggestion", response.get_json())
+
+    @patch("api.app.get_language_suggestion")
+    def test_suppressed_turn_does_not_invoke_predictor(self, mock_suggestion):
+        for user_message in ("Hello!!!", "speak English", "Water Safety", "I am in an emergency"):
+            self.client.post(
+                "/message",
+                json={"session_id": "session-langid-suppressed", "user_message": user_message},
+            )
+
+        mock_suggestion.assert_not_called()
+
+    @patch("api.app.get_language_suggestion")
+    def test_pending_followup_does_not_invoke_predictor(self, mock_suggestion):
+        first = self.client.post(
+            "/message",
+            json={
+                "session_id": "session-langid-followup",
+                "user_message": "Can I drink river water?",
+            },
+        )
+        second = self.client.post(
+            "/message",
+            json={
+                "session_id": "session-langid-followup",
+                "user_message": "clear",
+            },
+        )
+
+        self.assertTrue(first.status_code == 200)
+        self.assertTrue(second.status_code == 200)
+        mock_suggestion.assert_not_called()
+
+    def test_disabled_or_absent_model_keeps_old_response_contract(self):
+        with patch.dict(
+            "os.environ",
+            {"WASHWIKI_LANGID_ENABLED": "0", "WASHWIKI_LANGID_MODEL_DIR": "/missing"},
+            clear=False,
+        ):
+            response = self.client.post(
+                "/message",
+                json={
+                    "session_id": "session-langid-disabled",
+                    "user_message": "What is sanitation?",
+                },
+            )
+
+        body = response.get_json()
+        self.assertNotIn("language_suggestion", body)
+        self.assertEqual(body["language"], "shona")
+
 
 if __name__ == "__main__":
     unittest.main()

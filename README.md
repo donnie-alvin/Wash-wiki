@@ -106,3 +106,66 @@ Run the content validation tests with:
 ```bash
 npm test
 ```
+
+## Clean local setup
+
+WashWiki requires Python 3.12 for development.
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install pytest
+AI_ENABLED=false ANALYTICS_LOG=/tmp/washwiki-events.jsonl .venv/bin/python -m pytest -q --tb=short
+npm test
+```
+
+Run the Flask app with:
+
+```bash
+AI_ENABLED=false .venv/bin/python wsgi.py
+```
+
+## Optional local language-ID model
+
+The feature is off by default. Without ML extras, a model, or network access, startup and chat remain unchanged.
+
+```bash
+.venv/bin/python -m pip install -r requirements-langid.txt
+export WASHWIKI_LANGID_ENABLED=1
+export WASHWIKI_LANGID_MODEL_DIR=/operator/controlled/washwiki-langid
+AI_ENABLED=false .venv/bin/python wsgi.py
+```
+
+The model directory must contain a trusted `metadata.json` and `model.joblib`; request-supplied paths and artifacts are never accepted. Missing, corrupt, or incompatible artifacts fall back silently to the normal chat.
+
+This is an experimental UI language suggestion, not an answer translator or intent router. It does not provide population guarantees, health-safety guarantees, or mixed/other-language detection.
+
+## Dataset tooling
+
+```bash
+python -m scripts.langid.prepare \
+  --input /path/to/licensed.csv \
+  --output-dir /tmp/washwiki-langid-prepared \
+  --source "source-name" \
+  --revision "exact-revision" \
+  --attribution "attribution" \
+  --rights "documented-rights" \
+  --license "license-name" \
+  --source-url "https://example.invalid/source"
+
+python -m scripts.langid.train \
+  --prepared-dir /tmp/washwiki-langid-prepared \
+  --output-dir /tmp/washwiki-langid-model
+
+python -m scripts.langid.evaluate \
+  --model-dir /tmp/washwiki-langid-model \
+  --corpus-test /tmp/washwiki-langid-prepared/test.jsonl \
+  --review-csv docs/langid/review-template.csv \
+  --output /tmp/washwiki-langid-evaluation.json
+```
+
+Real training is blocked until rights-cleared data and independent reviewers are available. Synthetic fixtures are engineering tests only, not a model or evaluation claim.
+
+## Privacy and limitations
+
+The application uses existing analytics when configured and may use an explicitly configured external AI responder. AI and analytics are not guaranteed offline or log-free. The optional language-ID path does not send text to a network service and does not store predictions or raw text, but the existing app and analytics behavior remains applicable. WhatsApp behavior is unchanged.
