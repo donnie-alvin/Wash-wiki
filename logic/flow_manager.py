@@ -128,6 +128,7 @@ class FlowManager:
         is_escalation: bool = False,
         is_ai: bool = False,
         topic_menu=None,
+        langid_eligible: bool = False,
     ) -> dict:
         output = dict(response)
         output["language"] = session["language"]
@@ -136,6 +137,7 @@ class FlowManager:
         output["is_escalation"] = is_escalation
         output["is_ai"] = is_ai
         output["topic_menu"] = topic_menu
+        output["_langid_eligible"] = langid_eligible
         return output
 
     def process_message(self, session_id: str, user_input: str) -> dict:
@@ -210,7 +212,14 @@ class FlowManager:
                 if follow_up is not None:
                     response = dict(response)
                     response["follow_up"] = follow_up
-            return self._build_output(response, session)
+            return self._build_output(
+                response,
+                session,
+                langid_eligible=(
+                    response.get("follow_up") is None
+                    and response.get("warning") is None
+                ),
+            )
 
         ai_reply = get_ai_response(user_input, session["language"], get_all_intents())
         if ai_reply:
@@ -225,4 +234,5 @@ class FlowManager:
             session,
             is_fallback=True,
             topic_menu=fallback_topics,
+            langid_eligible=True,
         )

@@ -142,11 +142,20 @@ class TestFlowManager(unittest.TestCase):
     def test_greeting_short_circuits_intent_matching(self, mock_match_intent):
         response = self.manager.process_message("session-greeting", "Hello!!!")
 
-        self.assertIn("Welcome to Wash Wiki", response["short"])
+        self.assertIn("Mukaribisha", response["short"])
+        self.assertEqual(response["language"], "shona")
         self.assertEqual(
             response["topic_menu"],
             ["Water Safety", "Handwashing", "Sanitation", "Disease Prevention"],
         )
+        mock_match_intent.assert_not_called()
+
+        self.mock_language_manager.detect_language_switch.return_value = "en"
+        self.manager.process_message("session-greeting", "speak English")
+        english_response = self.manager.process_message("session-greeting", "Hello!!!")
+
+        self.assertIn("Welcome to Wash Wiki", english_response["short"])
+        self.assertEqual(english_response["language"], "en")
         mock_match_intent.assert_not_called()
 
     def test_topic_menu_water_safety(self):

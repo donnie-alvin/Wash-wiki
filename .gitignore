@@ -3,5 +3,8 @@ __pycache__/
 *.pyc
 *.pyo
 logs/events.jsonl
+api/logs/events.jsonl
+.venv/
+.venv*/
 .elasticbeanstalk/
 *.zip

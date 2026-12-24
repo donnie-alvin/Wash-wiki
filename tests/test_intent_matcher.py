@@ -104,16 +104,34 @@ class IntentMatcherTests(unittest.TestCase):
     def test_keyword_scoring_matches_single_topic_keyword(self):
         from logic import match_intent
 
-        intent = match_intent("water")
-        self.assertIsNotNone(intent)
-        self.assertEqual(intent["intent_id"], "water_safe")
+        self.assertIsNone(match_intent("water"))
+        self.assertIsNone(match_intent("zvishoma"))
 
     def test_keyword_scoring_matches_toilet(self):
         from logic import match_intent
 
-        intent = match_intent("toilet")
+        self.assertIsNone(match_intent("toilet"))
+
+        intent = match_intent("Why should I use a toilet?")
         self.assertIsNotNone(intent)
         self.assertEqual(intent["intent_id"], "toilet_why")
+
+    def test_keyword_scoring_unambiguous_specific_terms(self):
+        from logic import match_intent
+
+        boil_intent = match_intent("why should I boil water")
+        self.assertIsNotNone(boil_intent)
+        self.assertEqual(boil_intent["intent_id"], "water_boil_why")
+
+        toilet_intent = match_intent("How can I keep my toilet clean?")
+        self.assertIsNotNone(toilet_intent)
+        self.assertEqual(toilet_intent["intent_id"], "toilet_clean")
+
+    def test_unrelated_noisy_query_does_not_match_health_guidance(self):
+        from logic import match_intent
+
+        self.assertIsNone(match_intent("banana umbrella quantum"))
+        self.assertIsNone(match_intent("please tell me about blue shoes"))
 
     def test_fuzzy_match_handles_boil_typo_phrase(self):
         from logic import match_intent
@@ -130,18 +148,24 @@ class IntentMatcherTests(unittest.TestCase):
     def test_fallback_shona_message(self):
         from logic import get_fallback
 
-        self.assertEqual(
-            get_fallback("shona")["message"],
-            "Handina kunyatsonzwisisa. Munogona kubvunza nezvemvura yakachengeteka, kugeza maoko, sanitation, kana kudzivirira zvirwere.",
-        )
+        fallback = get_fallback("shona")
+        self.assertIn("Handina kunzwisisa", fallback["message"])
+        self.assertTrue(fallback["topics"])
+        self.assertIn("Water Safety", fallback["topics"])
+        self.assertIn("Handwashing", fallback["topics"])
+        self.assertEqual(fallback["short"], fallback["message"])
+        self.assertEqual(fallback["steps"], fallback["topics"])
 
     def test_fallback_english_message(self):
         from logic import get_fallback
 
-        self.assertEqual(
-            get_fallback("en")["message"],
-            "I didn't quite understand that. You can ask me about water safety, handwashing, sanitation, or disease prevention.",
-        )
+        fallback = get_fallback("en")
+        self.assertIn("I didn't quite understand", fallback["message"])
+        self.assertTrue(fallback["topics"])
+        self.assertIn("Sanitation", fallback["topics"])
+        self.assertIn("Disease Prevention", fallback["topics"])
+        self.assertEqual(fallback["short"], fallback["message"])
+        self.assertEqual(fallback["steps"], fallback["topics"])
 
     def test_language_manager_default(self):
         from logic import LanguageManager
